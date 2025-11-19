@@ -9,6 +9,10 @@ from tkinter import filedialog, simpledialog
 from openpyxl import load_workbook
 from xlsxwriter.utility import xl_col_to_name
 from openpyxl.styles import Font, Border, Side, PatternFill, Alignment
+import dotenv
+
+dotenv.load_dotenv()
+
 
 START_YEAR_MONTH = "2024-11"
 END_YEAR_MONTH = "2026-10"
@@ -190,11 +194,12 @@ def main():
     # ----------------------------------------------------
     # 1. DORAGOからデータの取得
     # ----------------------------------------------------
-    tenant_id = os.environ.get("AZURE_TENANT_ID")
-    client_id = os.environ.get("AZURE_CLIENT_ID")
-    client_secret = os.environ.get("AZURE_CLIENT_SECRET")
+    tenant_id = os.environ.get("TENANT_ID")
+    client_id = os.environ.get("CLIENT_ID")
+    client_secret = os.environ.get("CLIENT_SECRET")
 #    resource = "https://org517c8b58.crm7.dynamics.com"  # 環境[開発環境R]
     resource = "https://orgb62ca424.crm7.dynamics.com"  # 環境[社内システム]
+
     access_token = get_access_token(tenant_id, client_id, client_secret, resource)
 
     base_url = f"{resource}/api/data/v9.2/"
@@ -314,9 +319,7 @@ def main():
             worksheet.set_row(7, None, None, {'level': 1, 'hidden': True})
             # F12セルでウィンドウ枠を固定
             worksheet.freeze_panes(11, 5)
-            # F～Q列（5～16列目）を非表示
-            for col in range(5, 17):
-                worksheet.set_column(col, col, None, None, {'hidden': True})
+
             worksheet.write(9, 1, "★クライアントごと計画・目標")
             worksheet.write(9, 5+fiscal_month, "↓計画を記載")
             worksheet.write(9, 8+fiscal_month, "↓目標を記載")
@@ -329,7 +332,7 @@ def main():
             date_range = pd.date_range(start=START_YEAR_MONTH, end=END_YEAR_MONTH, freq="MS")
             excel_serials = [(dt - pd.Timestamp('1899-12-30')).days for dt in date_range]
             # excel_serialsの最初の12個の後に「6期合計」、その後の12個の後に「7期合計」を挿入
-            headers = ["クライアント", "PM", "KGI", "分類"] + excel_serials[:12] + ['6期合計'] + excel_serials[12:] + ['7期合計', '合計', "平均単価(7期実績)"]
+            headers = ["クライアント", "PM", "KGI", "分類"] + excel_serials[:12] + ['6期合計'] + excel_serials[12:] + ['7期合計', "平均単価(7期実績)"]
             print(len(excel_serials))
             for col_num, header in enumerate(headers, start=1):
                 worksheet.write(10, col_num, header)
@@ -347,7 +350,7 @@ def main():
                 worksheet.write(r+3, 4, "実績")
 
                 if row_num < len(df_client_unique): #合計欄以外
-                    for i in range(5, 5+len(excel_serials)):
+                    for i in range(5, 6+len(excel_serials)):
                         # S列（18列目）以降は参照列をi+4、それ以前はi+3
                         ref_col_offset = i+2 if i >= 18 else i+3
                         if i < fiscal_month + 5: #今月まで実績
@@ -359,8 +362,8 @@ def main():
                             worksheet.write_formula(r+3, i, f"=SUMIFS('(参照用)実績内訳'!{xl_col_to_name(ref_col_offset)}4:{xl_col_to_name(ref_col_offset)}{len(df_jisseki_by_s)+3},'(参照用)実績内訳'!B4:B{len(df_jisseki_by_s)+3},B{r+1},'(参照用)実績内訳'!H4:H{len(df_jisseki_by_s)+3},D{r+3})")
 
                     # F～Q列の合計を17列目（R列）に配置
-                    for j in range(4):
-                        worksheet.write_formula(r+j, 17, f"=SUM({xl_col_to_name(5)}{r+j+1}:{xl_col_to_name(16)}{r+j+1})")
+                    # for j in range(4):
+                    #     worksheet.write_formula(r+j, 17, f"=SUM({xl_col_to_name(5)}{r+j+1}:{xl_col_to_name(16)}{r+j+1})")
                     
                     sum_col_1 = 17
                     sum_col_2 = 30
@@ -520,7 +523,7 @@ def main():
             ws.merge_cells(f"C{num+1}:C{num+4}")
             ws.merge_cells(f"D{num+1}:D{num+2}")
             ws.merge_cells(f"D{num+3}:D{num+4}")
-            ws.merge_cells(f"{xl_col_to_name(month_diff+8)}{num+1}:{xl_col_to_name(month_diff+8)}{num+4}")
+            ws.merge_cells(f"{xl_col_to_name(month_diff+7)}{num+1}:{xl_col_to_name(month_diff+7)}{num+4}")
             for i in range(2, month_diff+9):
                 for j in range(1, 5):
                     cell = ws.cell(row=num+j, column=i)
@@ -646,10 +649,14 @@ def main():
         ws.column_dimensions["E"].width = 10
         for colname in [
             "F", "G", "H", "I", "J", "K", "L", "M", "N", "O", "P", "Q", "R", "S", 
-            "T", "U", "V", "W", "X", "Y", "Z", "AA", "AB", "AC", "AD", "AE"
+            "T", "U", "V", "W", "X", "Y", "Z", "AA", "AB", "AC", "AD", "AE", "AF"
         ]:
             ws.column_dimensions[colname].width = 14
-
+            
+        # F～Q列（5～16列目）を非表示
+        # worksheet.set_row(2, None, None, {'level': 1, 'hidden': True})
+        for col in range(5, 17):
+            worksheet.set_column(col, col, None, None, {'level': 1, 'hidden': True})
         ws.sheet_view.showGridLines = False
 
         # 調達依頼一覧シートのデザイン適用
